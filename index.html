@@ -36,6 +36,7 @@ header.top{display:flex;align-items:center;gap:16px;padding:12px max(5vw,16px);b
 .navline a span.dot{width:20px;height:20px;border-radius:50%;background:var(--bg);border:5px solid var(--lc);z-index:1;position:relative}
 .navline a.done span.dot{background:var(--lc)}
 .navline a.on{color:var(--ink)}.navline a.on span.dot{width:24px;height:24px;margin:-2px;box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--ink)}
+.sbtn{flex:none;min-height:44px;display:inline-flex;align-items:center;padding:0 16px;border-radius:999px;border:2px solid var(--ink);font-weight:800;text-decoration:none}.sbtn.on{background:var(--blue);border-color:var(--blue);color:#fff}
 .pill{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:14px;color:var(--mute)}
 .pill b{background:var(--c);color:#fff;border-radius:999px;padding:2px 10px;font-weight:800}
 .pill b.amber{color:#111}
@@ -171,6 +172,7 @@ footer{border-top:6px solid var(--ink);padding:18px max(5vw,16px);color:var(--mu
 <header class="top">
   <a class="brand" href="#"><i></i>CS 155</a>
   <nav class="navline" id="nav" aria-label="Course stops"></nav>
+  <a class="sbtn" id="sbtn" href="#sandbox">Sandbox</a>
 </header>
 <main id="main"></main>
 <footer><div class="wrap">Interactive companion for CS 155, following chapters 1–10 of Liang, <i>Introduction to Java Programming and Data Structures</i>. The labs run a teaching interpreter for a subset of Java inside your browser: it covers everything in these chapters, but it is not the real JDK, so compile your assignments with javac. Quiz progress is saved only in this browser.<br>© 2026 Indranil Roy, Southeast Missouri State University. Code: MIT License. Notes, quizzes and original examples: <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>. Examples adapted from Liang’s textbook remain © Pearson Education. Java is a registered trademark of Oracle and/or its affiliates.</div></footer>
@@ -2097,6 +2099,174 @@ const LABS={
  classes:el=>javaLab(el,{h:'Objects on the heap',ex:EX.classes,step:true,view:'mem',uml:true}),
  oothinking:el=>javaLab(el,{h:'Classes working together',ex:EX.oo,step:true,view:'mem',uml:true})};
 
+/* ---------- sandbox ---------- */
+const SBK='cs155-sandbox-v1';
+const sbStore={get(){try{return JSON.parse(localStorage.getItem(SBK)||'{}')}catch(e){return{}}},set(o){try{localStorage.setItem(SBK,JSON.stringify(o))}catch(e){}}};
+const STARTERS={
+'Blank':{c:R_(String.raw`
+public class Main {
+  public static void main(String[] args) {
+    // Write your code here
+    System.out.println("Hello, CS 155!");
+  }
+}`)},
+'Keyboard input':{c:R_(String.raw`
+import java.util.Scanner;
+
+public class Main {
+  public static void main(String[] args) {
+    Scanner input = new Scanner(System.in);
+    System.out.print("Enter your name: ");
+    String name = input.nextLine();
+    System.out.print("Enter your age: ");
+    int age = input.nextInt();
+    System.out.println("Hi " + name + ", next year you will be " + (age + 1) + ".");
+  }
+}`),i:'Ada\n19'},
+'Loop':{c:R_(String.raw`
+public class Main {
+  public static void main(String[] args) {
+    int total = 0;
+    for (int i = 1; i <= 10; i++) {
+      if (i % 2 == 0)
+        total += i;
+    }
+    System.out.println("Sum of even numbers 1-10: " + total);
+  }
+}`)},
+'Method':{c:R_(String.raw`
+public class Main {
+  public static void main(String[] args) {
+    System.out.println(isPalindrome("racecar"));
+    System.out.println(isPalindrome("java"));
+  }
+
+  public static boolean isPalindrome(String s) {
+    int low = 0;
+    int high = s.length() - 1;
+    while (low < high) {
+      if (s.charAt(low) != s.charAt(high))
+        return false;
+      low++;
+      high--;
+    }
+    return true;
+  }
+}`)},
+'Array':{c:R_(String.raw`
+import java.util.Arrays;
+
+public class Main {
+  public static void main(String[] args) {
+    int[] scores = {78, 92, 65, 88, 99};
+    int max = scores[0];
+    for (int i = 1; i < scores.length; i++) {
+      if (scores[i] > max)
+        max = scores[i];
+    }
+    Arrays.sort(scores);
+    System.out.println("Highest: " + max);
+    System.out.println("Sorted: " + Arrays.toString(scores));
+  }
+}`)},
+'Class':{c:R_(String.raw`
+public class Main {
+  public static void main(String[] args) {
+    Account a = new Account("Ada", 100);
+    a.deposit(50);
+    a.withdraw(30);
+    System.out.println(a.getOwner() + " has $" + a.getBalance());
+  }
+}
+
+class Account {
+  private String owner;
+  private double balance;
+
+  public Account(String owner, double balance) {
+    this.owner = owner;
+    this.balance = balance;
+  }
+
+  public void deposit(double amount) { balance += amount; }
+
+  public void withdraw(double amount) {
+    if (amount <= balance)
+      balance -= amount;
+  }
+
+  public String getOwner() { return owner; }
+  public double getBalance() { return balance; }
+}`)}};
+function sandbox(){
+ const st=sbStore.get();const d=st.draft||{c:STARTERS['Blank'].c,i:''};let mode=st.mode||'out',R=null,pos=0,tm;
+ $('#main').innerHTML=`<section class="band" style="padding-bottom:20px"><div class="wrap">
+  <span class="pill"><b>Sandbox</b>Write and run your own Java</span>
+  <h1 style="margin-top:12px">Java sandbox</h1>
+  <p class="lede">A blank page for practice. Write any program that uses chapters 1–10, run it, then step through it to watch the variables, the call stack and the objects. Your work is saved in this browser as you type.</p></div></section>
+ <section class="band" style="padding-top:0"><div class="wrap grid">
+  <div class="lab" id="sbL">
+   <h2>Your code</h2>
+   <div class="lbl" style="margin-top:0">Start from</div>
+   <div class="chips" id="sbS" style="margin-top:6px">${Object.keys(STARTERS).map(k=>`<button data-k="${esc(k)}">${esc(k)}</button>`).join('')}</div>
+   <textarea id="sbC" spellcheck="false" aria-label="Your Java code" style="margin-top:12px;min-height:420px"></textarea>
+   <div class="lbl">Keyboard input <span>what the user types, one value per line</span></div>
+   <textarea id="sbI" spellcheck="false" style="min-height:64px;margin-top:4px" aria-label="Keyboard input"></textarea>
+   <div class="ctrls"><button class="pri" id="sbRun">Run</button><button id="sbCopy">Copy code</button><span class="small" id="sbMsg">Ctrl + Enter runs · Tab indents</span></div>
+   <h3>My programs</h3>
+   <div class="ctrls" style="margin-top:4px"><label>Name <input type="text" id="sbN" placeholder="e.g. lab 5 question 2" style="font-family:inherit"></label><button id="sbSave">Save a copy</button></div>
+   <div id="sbList"></div>
+   <details style="margin-top:14px"><summary class="lbl" style="cursor:pointer;min-height:44px;align-items:center">What this sandbox can run</summary>
+   <ul class="small" style="padding-left:18px"><li>Everything in Liang chapters 1–10: primitive types, operators and casts, if/else, switch, all three loops, break/continue, static and instance methods, overloading, recursion, 1D/2D/ragged arrays, classes with constructors, this, static and private members.</li>
+   <li>Library classes: String, StringBuilder, Math, Character, Integer, Double, Scanner, Random, Arrays, System.arraycopy, printf and String.format.</li>
+   <li>Not supported: inheritance (extends), interfaces, generics, ArrayList, exceptions with try/catch, file I/O. Those come after chapter 10.</li>
+   <li>It is a teaching interpreter, not the real JDK. Error messages copy javac and the JVM, but always test assignments with javac too.</li></ul></details>
+  </div>
+  <div class="lab" id="sbR">
+   <h2>Result</h2>
+   <div class="chips" id="sbM">${[['out','Output'],['step','Step through'],['trace','Trace table'],['uml','Class diagram']].map(([k,n])=>`<button data-m="${k}" aria-pressed="${k===mode}">${n}</button>`).join('')}</div>
+   <div id="sbStep" hidden><div class="ctrls" style="margin-bottom:4px"><button id="sbF" aria-label="Back to start">⏮</button><button id="sbB">← Back</button><button class="pri" id="sbN2">Step →</button><button id="sbE">End ⏭</button></div><input type="range" id="sbRg" min="0" value="0" aria-label="Step through the program"><div class="status" id="sbP"></div></div>
+   <div id="sbO"></div>
+  </div></div></section>`;
+ const C=$('#sbC'),I=$('#sbI');C.value=d.c;I.value=d.i||'';
+ const save=()=>{const s=sbStore.get();s.draft={c:C.value,i:I.value};s.mode=mode;sbStore.set(s)};
+ const run=()=>{R=J.run(C.value,{stdin:I.value});pos=mode==='out'?0:pos;save();render()};
+ const render=()=>{const src=C.value,err=R.err;const fn=((R.classes.find(c=>c.pub)||R.classes[0]||{name:'Main'}).name)+'.java';let h='';const stp=$('#sbStep');
+  if(err&&err.phase==='compile'){stp.hidden=true;$('#sbO').innerHTML=errHTML(err,src,fn)+codeHTML(src,{err:err.line});return}
+  const exc=err?`<span class="cx">${esc(J.exText(err))}</span>`:'';
+  const hint=err&&err.ex==='NoSuchElementException'?'<p class="small">The program asked for more input than the keyboard box holds. Add another line of input.</p>':'';
+  if(mode==='uml'){stp.hidden=true;$('#sbO').innerHTML=R.classes.length>1||R.classes.some(c=>c.fields.length||c.methods.length>1)?umlHTML(R.classes):'<p class="small">Add a class with fields and methods to see its UML diagram here.</p>';return}
+  if(mode==='out'||!R.snaps.length){stp.hidden=true;h+=`<div class="lbl">Console <span>${R.steps.toLocaleString()} statements run</span></div><div class="console" style="max-height:480px">${consoleHTML(R.out,Infinity)||(err?'':'<span class="cdim">(no output)</span>')}${exc}</div>${hint}`;
+   h+=`<div class="lbl">Which lines ran <span>green ran · faded never ran</span></div>`+codeHTML(src,{cov:R.cov,stmt:R.stmtLines});$('#sbO').innerHTML=h;return}
+  stp.hidden=false;const S=R.snaps;pos=Math.max(0,Math.min(pos,S.length-1));const sn=S[pos];$('#sbRg').max=S.length-1;$('#sbRg').value=pos;
+  $('#sbF').disabled=$('#sbB').disabled=pos===0;$('#sbN2').disabled=$('#sbE').disabled=pos===S.length-1;
+  $('#sbP').innerHTML=sn.end?`<b>${err?'Stopped by an exception':'Program finished'}</b> · step ${pos+1} of ${S.length}`:`Step ${pos+1} of ${S.length} · <b>about to run line ${sn.line}</b>${pos>0?` · just ran line ${S[pos-1].line}`:''}${R.truncated?' · recording stopped after 2,500 steps':''}`;
+  h+=codeHTML(src,{cur:sn.end?0:sn.line,prev:pos>0?S[pos-1].line:0,err:sn.end&&err?err.line:0});
+  h+=mode==='trace'?traceHTML(R,pos,src):memHTML(sn);
+  const atEnd=pos===S.length-1;
+  h+=`<div class="lbl">Console</div><div class="console">${consoleHTML(R.out,sn.out)||(!atEnd||!err?'<span class="cdim">(no output yet)</span>':'')}${atEnd?exc:''}</div>${atEnd?hint:''}`;
+  $('#sbO').innerHTML=h;
+  const cl=$('#sbO .ln.cur,#sbO .ln.errl');if(cl){const cv=cl.parentElement;cv.scrollTop=cl.offsetTop-cv.clientHeight/2}
+  const tw=$('#sbO .tracewrap');if(tw)tw.scrollTop=tw.scrollHeight};
+ const list=()=>{const P=sbStore.get().progs||{};const ks=Object.keys(P).sort((a,b)=>(P[b].t||0)-(P[a].t||0));
+  $('#sbList').innerHTML=ks.length?`<table><tbody>${ks.map(k=>`<tr><td><b>${esc(k)}</b><br><span class="small">${new Date(P[k].t).toLocaleString()}</span></td><td class="n"><button data-o="${esc(k)}" style="min-height:36px">Open</button> <button data-x="${esc(k)}" style="min-height:36px">Delete</button></td></tr>`).join('')}</tbody></table>`:'<p class="small">Saved programs appear here. They stay in this browser on this device.</p>';
+  $('#sbList').querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{const p=(sbStore.get().progs||{})[b.dataset.o];if(p){C.value=p.c;I.value=p.i||'';$('#sbN').value=b.dataset.o;pos=0;run();msg('Opened “'+b.dataset.o+'”.')}});
+  $('#sbList').querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{if(b.dataset.sure){const s=sbStore.get();delete(s.progs||{})[b.dataset.x];sbStore.set(s);list()}else{b.dataset.sure=1;b.textContent='Really delete?'}})};
+ const msg=t=>{$('#sbMsg').textContent=t;clearTimeout(msg.t);msg.t=setTimeout(()=>$('#sbMsg').textContent='Ctrl + Enter runs · Tab indents',3000)};
+ $('#sbS').querySelectorAll('button').forEach(b=>b.onclick=()=>{const s=STARTERS[b.dataset.k];if(C.value.trim()&&C.value!==s.c&&!b.dataset.sure&&!Object.values(STARTERS).some(x=>x.c===C.value)){b.dataset.sure=1;const old=b.textContent;b.textContent='Replace your code?';setTimeout(()=>{b.textContent=old;delete b.dataset.sure},3000);return}
+  delete b.dataset.sure;b.textContent=b.dataset.k;C.value=s.c;I.value=s.i||'';pos=0;run()});
+ pressGroup($('#sbM'),'button',b=>{mode=b.dataset.m;pos=0;save();render()});
+ $('#sbRun').onclick=()=>{pos=0;run();msg('Ran.')};
+ $('#sbCopy').onclick=async()=>{try{await navigator.clipboard.writeText(C.value);msg('Copied to the clipboard.')}catch(e){C.focus();C.select();msg('Press Ctrl + C to copy the selected code.')}};
+ $('#sbSave').onclick=()=>{const n=$('#sbN').value.trim()||('Program '+new Date().toLocaleString());const s=sbStore.get();s.progs=s.progs||{};s.progs[n]={c:C.value,i:I.value,t:Date.now()};sbStore.set(s);$('#sbN').value=n;list();msg('Saved “'+n+'”.')};
+ const deb=()=>{clearTimeout(tm);tm=setTimeout(()=>{pos=0;run()},600)};
+ C.addEventListener('input',deb);I.addEventListener('input',deb);
+ C.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&(ev.ctrlKey||ev.metaKey)){ev.preventDefault();pos=0;run();return}
+  if(ev.key==='Tab'&&!ev.shiftKey){ev.preventDefault();C.setRangeText('  ',C.selectionStart,C.selectionEnd,'end');deb();return}
+  if(ev.key==='Enter'&&!ev.shiftKey){const s=C.selectionStart;const ls=C.value.lastIndexOf('\n',s-1)+1;const ind=/^ */.exec(C.value.slice(ls,s))[0]+(/\{\s*$/.test(C.value.slice(ls,s))?'  ':'');if(ind){ev.preventDefault();C.setRangeText('\n'+ind,s,C.selectionEnd,'end');deb()}}});
+ $('#sbN2').onclick=()=>{pos++;render()};$('#sbB').onclick=()=>{pos--;render()};$('#sbF').onclick=()=>{pos=0;render()};$('#sbE').onclick=()=>{pos=R.snaps.length-1;render()};$('#sbRg').oninput=e=>{pos=+e.target.value;render()};
+ list();run()}
+
 /* ---------- navigation ---------- */
 function nav(cur){const p=store.get();$('#nav').innerHTML=M.map(m=>`<a href="#${m.id}" class="${m.id===cur?'on':''} ${p[m.id]===3?'done':''}" style="--lc:${COL[LINES[m.line].c]}" ${m.id===cur?'aria-current="page"':''}><span class="dot"></span>${esc(m.s)}</a>`).join('');const on=$('#nav a.on');if(on)on.scrollIntoView({block:'nearest',inline:'center'})}
 function home(){
@@ -2107,11 +2277,11 @@ function home(){
  const done=M.filter(m=>p[m.id]===3).length;
  $('#main').innerHTML=`<section class="band"><div class="wrap">
  <h1>Programming in Java: the course map</h1>
- <p class="lede">Ten stops on five lines, from your first println to designing your own classes. Every stop has a Java lab that runs in the browser, short notes keyed to Liang chapters 1–10, and a three-question check. ${done?`You have cleared <b>${done} of ${M.length}</b> stops.`:'Start at stop 1, or jump to any station.'}</p>
+ <p class="lede">Ten stops on five lines, from your first println to designing your own classes. Every stop has a Java lab that runs in the browser, short notes keyed to Liang chapters 1–10, and a three-question check. The sandbox is a blank page for writing your own programs. ${done?`You have cleared <b>${done} of ${M.length}</b> stops.`:'Start at stop 1, or jump to any station.'}</p>
  <div class="map" style="margin-top:24px"><svg viewBox="0 0 1265 300" role="img" aria-label="Course route map">${path}${st}</svg>
  <ul class="vmap">${M.map((m,i)=>`<li class="${p[m.id]===3?'done':''}" style="--lc:${COL[LINES[m.line].c]}"><a href="#${m.id}"><span class="dot"></span><span><b>${esc(m.t)}</b><small>Chapter ${i+1} · ${LINES[m.line].n} line${p[m.id]===3?' · done':''}</small></span></a></li>`).join('')}</ul></div>
  <div class="lines">${Object.entries(LINES).map(([k,l])=>`<div style="--lc:${COL[l.c]}"><b>${l.n} line</b><p>${M.filter(m=>m.line===k).map(m=>esc(m.t)).join(' → ')}</p></div>`).join('')}</div>
- <div class="ctrls" style="margin-top:28px"><a href="#intro"><button class="pri" tabindex="-1">Start at stop 1</button></a><a href="#loops"><button tabindex="-1">Jump to loops</button></a><a href="#classes"><button tabindex="-1">Jump to objects</button></a>${done?'<button id="reset">Clear my quiz progress</button>':''}</div>
+ <div class="ctrls" style="margin-top:28px"><a href="#intro"><button class="pri" tabindex="-1">Start at stop 1</button></a><a href="#loops"><button tabindex="-1">Jump to loops</button></a><a href="#classes"><button tabindex="-1">Jump to objects</button></a><a href="#sandbox"><button tabindex="-1">Open the sandbox</button></a>${done?'<button id="reset">Clear my quiz progress</button>':''}</div>
  </div></section>`;
  const r=$('#reset');if(r)r.onclick=()=>{store.set({});route()}}
 function page(m){
@@ -2131,7 +2301,7 @@ function quiz(m){
  el.innerHTML=`<h2 style="margin-top:18px">Check yourself</h2>${p[m.id]!=null?`<p class="small">Best so far: ${p[m.id]} of 3.</p>`:''}`+m.quiz.map((q,qi)=>`<div class="q" id="q${qi}"><p>${qi+1}. ${esc(q.q)}</p>${q.o.map((o,oi)=>`<label class="opt"><input type="radio" name="q${qi}" value="${oi}">${esc(o)}</label>`).join('')}<div class="why"></div></div>`).join('')+`<div class="ctrls"><button class="pri" id="grade">Check answers</button><button id="retry">Try again</button><span id="score" class="big"></span></div>`;
  $('#grade').onclick=()=>{let s=0;m.quiz.forEach((q,qi)=>{const box=$('#q'+qi),sel=box.querySelector('input:checked');box.classList.add('checked');box.querySelectorAll('.opt').forEach((o,oi)=>{o.classList.toggle('right',oi===q.a);o.classList.toggle('wrong',!!sel&&+sel.value===oi&&oi!==q.a)});const ok=sel&&+sel.value===q.a;if(ok)s++;box.querySelector('.why').textContent=(sel?(ok?'Correct. ':'Not quite. '):'No answer chosen. ')+q.w});$('#score').textContent=s+' / 3';const st=store.get();st[m.id]=Math.max(st[m.id]||0,s);store.set(st);nav(m.id)};
  $('#retry').onclick=()=>quiz(m)}
-function route(){const id=location.hash.slice(1);const m=M.find(x=>x.id===id);document.documentElement.style.setProperty('--c',m?COL[LINES[m.line].c]:COL.red);nav(m?m.id:'');if(m)page(m);else home();window.scrollTo(0,0)}
+function route(){const id=location.hash.slice(1);const m=M.find(x=>x.id===id);document.documentElement.style.setProperty('--c',m?COL[LINES[m.line].c]:id==='sandbox'?COL.blue:COL.red);nav(m?m.id:'');$('#sbtn').classList.toggle('on',id==='sandbox');if(id==='sandbox')sandbox();else if(m)page(m);else home();window.scrollTo(0,0)}
 addEventListener('hashchange',route);route();
 }
 </script>
